@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Assistant - Voice Mode</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #222;
+            margin-bottom: 8px;
+            font-size: 32px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 15px;
+        }
+
+        #loginSection {
+            text-align: center;
+            padding: 40px;
+        }
+
+        #loginButton {
+            padding: 12px 24px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 20px 0;
+        }
+
+        #loginButton:hover {
+            background: #555;
+        }
+
+        #appSection {
+            display: none;
+        }
+
+        .status {
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .status.disconnected {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .status.connecting {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.listening {
+            background: #d1ecf1;
+            color: #0c5460;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .voice-button {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: 3px solid #333;
+            background: white;
+            color: #333;
+            font-size: 48px;
+            cursor: pointer;
+            display: block;
+            margin: 30px auto;
+            transition: all 0.2s ease;
+        }
+
+        .voice-button:hover:not(:disabled) {
+            background: #333;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .voice-button.active {
+            background: #333;
+            color: white;
+            animation: pulseButton 2s infinite;
+        }
+
+        @keyframes pulseButton {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(51, 51, 51, 0.4);
+            }
+            50% {
+                box-shadow: 0 0 0 15px rgba(51, 51, 51, 0);
+            }
+        }
+
+        .voice-button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .data-summary {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            text-align: center;
+            color: #555;
+            border: 1px solid #e0e0e0;
+        }
+
+        .expandable-section {
+            margin: 24px 0;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .expandable-header {
+            background: #fafafa;
+            padding: 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .expandable-header:hover {
+            background: #f0f0f0;
+        }
+
+        .expandable-header h3 {
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+            margin: 0;
+        }
+
+        .expandable-arrow {
+            font-size: 20px;
+            color: #666;
+            transition: transform 0.3s;
+        }
+
+        .expandable-arrow.open {
+            transform: rotate(90deg);
+        }
+
+        .expandable-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .expandable-content.open {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .expandable-inner {
+            padding: 20px;
+            background: white;
+        }
+
+        .data-section {
+            margin-bottom: 24px;
+        }
+
+        .data-section h4 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .data-item {
+            background: #fafafa;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.6;
+            border-left: 3px solid #333;
+        }
+
+        .data-item strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #222;
+        }
+
+        .data-item .meta {
+            color: #666;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .transcript {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.6;
+            border: 1px solid #e0e0e0;
+        }
+
+        .transcript:empty {
+            display: none;
+        }
+
+        .transcript-item {
+            margin-bottom: 12px;
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .transcript-item.user {
+            background: #e8e8e8;
+            text-align: right;
+        }
+
+        .transcript-item.assistant {
+            background: white;
+            border: 1px solid #e0e0e0;
+        }
+
+        .transcript-item strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 11px;
+            opacity: 0.6;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .controls button:hover {
+            background: #333;
+            color: white;
+            border-color: #333;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Daily Assistant</h1>
+        <div class="subtitle">Voice-powered daily briefing</div>
+
+        <div id="loginSection">
+            <p style="margin-bottom: 20px;">Sign in with Google to access your calendar, emails, and tasks</p>
+            <button id="loginButton">Sign in with Google</button>
+        </div>
+
+        <div id="appSection">
+            <div id="dataSummary" class="data-summary loading">
+                Loading your data
+            </div>
+
+            <div id="status" class="status disconnected">
+                Click the microphone to start voice mode
+            </div>
+
+            <button id="voiceButton" class="voice-button" disabled>
+                🎤
+            </button>
+
+            <div class="expandable-section">
+                <div class="expandable-header" id="dataToggle">
+                    <h3>📄 View Your Daily Data</h3>
+                    <span class="expandable-arrow">▶</span>
+                </div>
+                <div class="expandable-content" id="dataContent">
+                    <div class="expandable-inner" id="dataDetails"></div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="clearButton">Clear Transcript</button>
+                <button id="copyButton">Copy Data</button>
+                <button id="logoutButton">Logout</button>
+            </div>
+
+            <div id="transcript" class="transcript"></div>
+        </div>
+    </div>
+
+    <script>
+        // OpenAI API calls are handled server-side
+        const OPENAI_API_KEY = '';
+        const CLIENT_ID = '510996379701-mihp163v3b916ijp73bo8qqk72g4vg2l.apps.googleusercontent.com';
+        const API_KEY = 'AIzaSyA4KJ-H5dw1rcZ4kST2cgU2I10SsycfGaY';
+        const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/tasks.readonly';
+
+        const INSTRUCTIONS = `You are my daily briefing assistant. As soon as I connect, immediately start reading my calendar and emails. DO NOT greet me or ask "how can I help" - just dive straight into the briefing.
+
+TASK ORDER:
+1) Start by reading TODAY'S CALENDAR EVENTS (chronologically, soonest first)
+   - For each event: say the title, time, and location
+   - Keep it brief unless I ask for more details
+
+2) Then move to EMAILS (newest to oldest)
+   - For each email: say who it's from and give a one-line summary
+   - Then ask: "Do you want to know more?"
+   - If yes → read/paraphrase the full content
+   - If no → move to next email
+
+RULES:
+- Start reading immediately when I connect, no greetings
+- Use a steady, conversational tone like an audiobook narrator
+- Skip signatures, footers, and unsubscribe blocks
+- For automated emails (receipts, confirmations), just summarize in one line
+- For threads/reply chains, focus on the newest message only
+- Move quickly unless I ask you to slow down or give more detail
+
+When finished, say "That's all for now" and offer: "Would you like me to archive, reply, or flag anything?"`;
+
+        let accessToken = null;
+        let tokenClient = null;
+        let dataContext = {};
+        let pc = null;
+        let dataChannel = null;
+        let audioElement = null;
+        let isConnected = false;
+
+        const loginSection = document.getElementById('loginSection');
+        const appSection = document.getElementById('appSection');
+        const loginButton = document.getElementById('loginButton');
+        const statusEl = document.getElementById('status');
+        const voiceButton = document.getElementById('voiceButton');
+        const transcriptEl = document.getElementById('transcript');
+        const dataSummaryEl = document.getElementById('dataSummary');
+        const dataDetailsEl = document.getElementById('dataDetails');
+        const dataToggle = document.getElementById('dataToggle');
+        const dataContent = document.getElementById('dataContent');
+        const clearButton = document.getElementById('clearButton');
+        const copyButton = document.getElementById('copyButton');
+        const logoutButton = document.getElementById('logoutButton');
+
+        // Initialize Google Identity Services
+        function initGoogleAuth() {
+            // Check if we have a saved token
+            const savedToken = localStorage.getItem('gmail_access_token');
+            if (savedToken) {
+                accessToken = savedToken;
+                loginSection.style.display = 'none';
+                appSection.style.display = 'block';
+                loadData().catch(() => {
+                    // Token expired or invalid, need to re-authenticate
+                    localStorage.removeItem('gmail_access_token');
+                    accessToken = null;
+                    loginSection.style.display = 'block';
+                    appSection.style.display = 'none';
+                });
+            }
+
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPES,
+                callback: (response) => {
+                    if (response.access_token) {
+                        accessToken = response.access_token;
+                        localStorage.setItem('gmail_access_token', response.access_token);
+                        loginSection.style.display = 'none';
+                        appSection.style.display = 'block';
+                        loadData();
+                    }
+                },
+            });
+        }
+
+        loginButton.addEventListener('click', () => {
+            tokenClient.requestAccessToken();
+        });
+
+        // Toggle expandable
+        dataToggle.addEventListener('click', () => {
+            const arrow = dataToggle.querySelector('.expandable-arrow');
+            if (dataContent.classList.contains('open')) {
+                dataContent.classList.remove('open');
+                arrow.classList.remove('open');
+            } else {
+                dataContent.classList.add('open');
+                arrow.classList.add('open');
+            }
+        });
+
+        function updateStatus(message, type) {
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+
+        function addToTranscript(speaker, text) {
+            const item = document.createElement('div');
+            item.className = `transcript-item ${speaker}`;
+            item.innerHTML = `<strong>${speaker === 'user' ? 'You' : 'Assistant'}:</strong>${escapeHtml(text)}`;
+            transcriptEl.appendChild(item);
+            transcriptEl.scrollTop = transcriptEl.scrollHeight;
+        }
+
+        async function loadData() {
+            try {
+                const calendarData = await fetchCalendar();
+                const emailsData = await fetchEmails();
+                const tasksData = await fetchTasks();
+
+                dataContext = {
+                    calendar: calendarData,
+                    emails: emailsData,
+                    tasks: tasksData
+                };
+
+                dataSummaryEl.innerHTML = `
+                    <strong>${calendarData.count}</strong> calendar events •
+                    <strong>${emailsData.count}</strong> emails •
+                    <strong>${tasksData.count}</strong> tasks
+                `;
+
+                displayDataDetails();
+                voiceButton.disabled = false;
+                updateStatus('Ready! Click microphone to start', 'disconnected');
+
+            } catch (error) {
+                dataSummaryEl.innerHTML = `<span style="color: #d32f2f;">Error: ${error.message}</span>`;
+                console.error('Error loading data:', error);
+            }
+        }
+
+        async function fetchCalendar() {
+            const now = new Date();
+            const todayStart = new Date(now);
+            todayStart.setHours(7, 0, 0, 0);
+            const todayEnd = new Date(now);
+            todayEnd.setHours(23, 59, 59, 999);
+
+            const response = await fetch(
+                `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${todayStart.toISOString()}&timeMax=${todayEnd.toISOString()}&singleEvents=true&orderBy=startTime`,
+                {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                }
+            );
+
+            const data = await response.json();
+            const events = (data.items || []).map(event => ({
+                title: event.summary || 'Untitled',
+                start: event.start.dateTime || event.start.date,
+                end: event.end.dateTime || event.end.date,
+                location: event.location || 'No location',
+                description: event.description || 'No description',
+                calendar: 'Personal'
+            }));
+
+            return { events, count: events.length };
+        }
+
+        async function fetchEmails() {
+            const now = new Date();
+            const cutoff = new Date(now);
+            if (now.getDay() === 1) {
+                cutoff.setDate(now.getDate() - 3);
+            } else {
+                cutoff.setDate(now.getDate() - 1);
+            }
+            cutoff.setHours(7, 0, 0, 0);
+
+            const afterEpoch = Math.floor(cutoff.getTime() / 1000);
+
+            const response = await fetch(
+                `https://www.googleapis.com/gmail/v1/users/me/messages?q=in:inbox after:${afterEpoch}&maxResults=20`,
+                {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                }
+            );
+
+            const data = await response.json();
+            const emails = [];
+
+            for (const msg of (data.messages || [])) {
+                const msgData = await fetch(
+                    `https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}?format=full`,
+                    {
+                        headers: { 'Authorization': `Bearer ${accessToken}` }
+                    }
+                );
+                const msgJson = await msgData.json();
+
+                const headers = msgJson.payload.headers;
+                const from = headers.find(h => h.name === 'From')?.value || 'Unknown';
+                const subject = headers.find(h => h.name === 'Subject')?.value || 'No subject';
+                const date = headers.find(h => h.name === 'Date')?.value || '';
+
+                let body = '';
+                if (msgJson.payload.parts) {
+                    const textPart = msgJson.payload.parts.find(p => p.mimeType === 'text/plain');
+                    if (textPart && textPart.body.data) {
+                        body = atob(textPart.body.data.replace(/-/g, '+').replace(/_/g, '/'));
+                    }
+                } else if (msgJson.payload.body.data) {
+                    body = atob(msgJson.payload.body.data.replace(/-/g, '+').replace(/_/g, '/'));
+                }
+
+                emails.push({ from, subject, date, body: body.substring(0, 500), timestamp: parseInt(msgJson.internalDate) });
+            }
+
+            emails.sort((a, b) => b.timestamp - a.timestamp);
+            const label = now.getDay() === 1 ? 'Friday' : 'Yesterday';
+
+            return { emails, count: emails.length, label };
+        }
+
+        async function fetchTasks() {
+            const response = await fetch(
+                'https://www.googleapis.com/tasks/v1/users/@me/lists',
+                {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                }
+            );
+
+            const data = await response.json();
+            const youList = (data.items || []).find(list =>
+                list.title.toLowerCase().trim() === 'you. everyday'
+            );
+
+            if (!youList) {
+                return { tasks: [], count: 0 };
+            }
+
+            const tasksResponse = await fetch(
+                `https://www.googleapis.com/tasks/v1/lists/${youList.id}/tasks`,
+                {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                }
+            );
+
+            const tasksData = await tasksResponse.json();
+            const tasks = (tasksData.items || []).map(task => ({
+                title: task.title || 'Untitled',
+                status: task.status || 'unknown',
+                notes: task.notes || ''
+            }));
+
+            return { tasks, count: tasks.length };
+        }
+
+        function displayDataDetails() {
+            let html = '';
+
+            // Calendar Events
+            html += '<div class="data-section"><h4>CALENDAR EVENTS:</h4>';
+            if (dataContext.calendar?.events?.length > 0) {
+                dataContext.calendar.events.forEach((event, index) => {
+                    const start = new Date(event.start);
+                    const end = new Date(event.end);
+                    const startStr = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
+                                   start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+                    const endStr = end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+                    html += '<div class="data-item">';
+                    html += `<strong>Event ${index + 1}: [${event.calendar}]</strong><br>`;
+                    html += `<strong>Title:</strong> ${escapeHtml(event.title)}<br>`;
+                    html += `<strong>When:</strong> ${startStr} - ${endStr}<br>`;
+                    html += `<strong>Location:</strong> ${escapeHtml(event.location)}<br>`;
+                    if (event.description && event.description !== 'No description') {
+                        html += `<strong>Description:</strong> ${escapeHtml(event.description)}<br>`;
+                    }
+                    html += '</div>';
+                });
+            } else {
+                html += '<div class="data-item">No events scheduled.</div>';
+            }
+            html += '</div>';
+
+            // Instructions block
+            html += '<div class="data-section" style="background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;">';
+            html += '<pre style="white-space: pre-wrap; font-family: monospace; font-size: 11px; line-height: 1.5;">';
+            html += escapeHtml(INSTRUCTIONS);
+            html += '</pre>';
+            html += '</div>';
+
+            // Emails
+            html += '<div class="data-section">';
+            html += `<h4>EMAILS:</h4>`;
+            html += `<div style="margin-bottom: 10px;">[Account: jason.lee.jfl@gmail.com]</div>`;
+            if (dataContext.emails?.emails?.length > 0) {
+                dataContext.emails.emails.slice(0, 15).forEach(email => {
+                    const emailDate = new Date(email.date);
+                    const dateStr = emailDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' }) +
+                                  ', ' + emailDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+                    html += '<div class="data-item">';
+                    html += `<strong>From:</strong> ${escapeHtml(email.from)}<br>`;
+                    html += `<strong>Date:</strong> ${dateStr}<br>`;
+                    html += `<strong>Subject:</strong> ${escapeHtml(email.subject)}<br>`;
+                    html += `<strong>Message:</strong><br>`;
+                    html += `<div style="margin-left: 10px; margin-top: 5px;">${escapeHtml(email.body)}</div>`;
+                    html += '</div>';
+                });
+            } else {
+                html += '<div class="data-item">No emails found.</div>';
+            }
+            html += '</div>';
+
+            dataDetailsEl.innerHTML = html;
+        }
+
+        function formatContext() {
+            let lines = ["BEGIN BRIEFING NOW. Start reading immediately:", ""];
+
+            lines.push("TODAY'S CALENDAR EVENTS:");
+            if (dataContext.calendar?.events?.length > 0) {
+                dataContext.calendar.events.forEach((event, i) => {
+                    const start = new Date(event.start);
+                    const end = new Date(event.end);
+                    const startStr = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+                    const endStr = end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+                    lines.push(`Event ${i+1}: ${event.title}`);
+                    lines.push(`  Time: ${startStr} to ${endStr}`);
+                    lines.push(`  Location: ${event.location}`);
+                });
+            } else {
+                lines.push("No events scheduled today");
+            }
+
+            lines.push("", "EMAILS TO READ:");
+            if (dataContext.emails?.emails?.length > 0) {
+                dataContext.emails.emails.slice(0, 20).forEach((email, i) => {
+                    lines.push(`Email ${i+1}:`);
+                    lines.push(`  From: ${email.from}`);
+                    lines.push(`  Subject: ${email.subject}`);
+                    lines.push(`  Preview: ${email.body.substring(0, 100)}...`);
+                });
+            } else {
+                lines.push("No new emails");
+            }
+
+            return lines.join('\n');
+        }
+
+        async function connectVoiceMode() {
+            if (isConnected) {
+                disconnect();
+                return;
+            }
+
+            try {
+                updateStatus('Requesting microphone...', 'connecting');
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: true, noiseSuppression: true }
+                });
+
+                updateStatus('Connecting...', 'connecting');
+
+                pc = new RTCPeerConnection();
+                pc.addTrack(stream.getTracks()[0]);
+
+                audioElement = new Audio();
+                audioElement.autoplay = true;
+                pc.ontrack = (e) => { audioElement.srcObject = e.streams[0]; };
+
+                dataChannel = pc.createDataChannel('oai-events');
+
+                dataChannel.onopen = () => {
+                    isConnected = true;
+                    voiceButton.classList.add('active');
+                    updateStatus('🎙️ Connected! Start speaking...', 'listening');
+
+                    sendEvent({
+                        type: 'session.update',
+                        session: {
+                            modalities: ['text', 'audio'],
+                            instructions: INSTRUCTIONS + '\n\n' + formatContext(),
+                            voice: 'shimmer',
+                            input_audio_format: 'pcm16',
+                            output_audio_format: 'pcm16',
+                            input_audio_transcription: { model: 'whisper-1' },
+                            turn_detection: {
+                                type: 'server_vad',
+                                threshold: 0.5,
+                                prefix_padding_ms: 300,
+                                silence_duration_ms: 500
+                            }
+                        }
+                    });
+
+                    // Automatically trigger the assistant to start briefing
+                    setTimeout(() => {
+                        sendEvent({
+                            type: 'conversation.item.create',
+                            item: {
+                                type: 'message',
+                                role: 'user',
+                                content: [{ type: 'input_text', text: 'Start the briefing now.' }]
+                            }
+                        });
+                        sendEvent({ type: 'response.create' });
+                    }, 500);
+                };
+
+                dataChannel.onmessage = (e) => {
+                    try {
+                        handleRealtimeEvent(JSON.parse(e.data));
+                    } catch (err) {
+                        console.error(err);
+                    }
+                };
+
+                dataChannel.onerror = () => disconnect();
+                dataChannel.onclose = () => disconnect();
+
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+
+                const response = await fetch('https://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview-2024-12-17', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+                        'Content-Type': 'application/sdp'
+                    },
+                    body: offer.sdp
+                });
+
+                if (!response.ok) throw new Error('API error');
+
+                await pc.setRemoteDescription({
+                    type: 'answer',
+                    sdp: await response.text()
+                });
+
+            } catch (error) {
+                updateStatus('Error: ' + error.message, 'disconnected');
+                disconnect();
+            }
+        }
+
+        function sendEvent(event) {
+            if (dataChannel?.readyState === 'open') {
+                dataChannel.send(JSON.stringify(event));
+            }
+        }
+
+        function handleRealtimeEvent(event) {
+            switch (event.type) {
+                case 'conversation.item.created':
+                    if (event.item.type === 'message') {
+                        const text = event.item.content?.[0]?.transcript;
+                        if (text) addToTranscript('user', text);
+                    }
+                    break;
+                case 'input_audio_buffer.speech_started':
+                    updateStatus('🎙️ Listening...', 'listening');
+                    break;
+                case 'input_audio_buffer.speech_stopped':
+                    updateStatus('🤔 Processing...', 'connecting');
+                    break;
+                case 'response.audio_transcript.done':
+                    addToTranscript('assistant', event.transcript);
+                    updateStatus('🎙️ Connected!', 'listening');
+                    break;
+                case 'error':
+                    console.error('API error:', event.error);
+                    break;
+            }
+        }
+
+        function disconnect() {
+            if (pc) pc.close();
+            if (dataChannel) dataChannel.close();
+            if (audioElement) audioElement.srcObject = null;
+            pc = dataChannel = audioElement = null;
+            isConnected = false;
+            voiceButton.classList.remove('active');
+            updateStatus('Disconnected', 'disconnected');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        voiceButton.addEventListener('click', connectVoiceMode);
+        clearButton.addEventListener('click', () => { transcriptEl.innerHTML = ''; });
+        copyButton.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(formatContext());
+                copyButton.textContent = '✓ Copied!';
+                setTimeout(() => { copyButton.textContent = 'Copy Data'; }, 2000);
+            } catch (e) {
+                alert('Failed to copy');
+            }
+        });
+        logoutButton.addEventListener('click', () => {
+            accessToken = null;
+            localStorage.removeItem('gmail_access_token');
+            appSection.style.display = 'none';
+            loginSection.style.display = 'block';
+        });
+
+        // Initialize on load
+        window.onload = initGoogleAuth;
+    </script>
+</body>
+</html>
